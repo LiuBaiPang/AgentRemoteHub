@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="设置"
+        android:textColor="#FFFFFF"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <Switch
+        android:id="@+id/swLock"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="强制身份验证（指纹或锁屏密码）"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp" />
+
+    <Switch
+        android:id="@+id/swKeep"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="后台保持运行（常驻通知防断线）"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp" />
+
+    <Switch
+        android:id="@+id/swDesktop"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="桌面站点模式（桌面 UA）"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="远程地址列表（点按打开，长按或点击再操作）"
+        android:textColor="#777777"
+        android:textSize="13sp" />
+
+    <ListView
+        android:id="@+id/list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1"
+        android:divider="#222222"
+        android:dividerHeight="1dp" />
+
+    <Button
+        android:id="@+id/btnAdd"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:backgroundTint="#FF9800"
+        android:text="+ 添加远程地址"
+        android:textColor="#FFFFFF" />
+
+    <TextView
+        android:id="@+id/configHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="本应用不内置任何账号信息；登录状态仅保存在本机。分享给他人时，对方需自行配置自己的地址。"
+        android:textColor="#666666"
+        android:textSize="12sp" />
+</LinearLayout>

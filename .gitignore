@@ -1,0 +1,4 @@
+build/
+debug.jks
+*.apk
+gen-icon/
