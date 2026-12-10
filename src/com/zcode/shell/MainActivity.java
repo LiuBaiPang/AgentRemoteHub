@@ -445,7 +445,7 @@ public class MainActivity extends Activity {
         plus.setText("＋");
         plus.setPadding(dp(12), dp(6), dp(12), dp(6));
         plus.setTextSize(15);
-        plus.setTextColor(0xFF9E9E9E);
+        plus.setTextColor(0xFFFFFFFF);
         plus.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
