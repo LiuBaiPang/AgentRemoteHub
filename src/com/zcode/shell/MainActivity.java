@@ -126,6 +126,41 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        // 修复 edge-to-edge：若窗口延伸到状态栏背后，按状态栏实际高度给根布局顶部留白，
+        // 防止工具栏（含右上角设置齿轮）被状态栏盖住
+        try {
+            View root = findViewById(R.id.root);
+            if (root != null) {
+                int sbId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+                final int sbH = sbId > 0 ? getResources().getDimensionPixelSize(sbId) : 0;
+                if (sbH > 0) {
+                    root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                        @Override
+                        public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets insets) {
+                            // 仅在窗口真的画到状态栏后面时才留白（insetTop>0）
+                            int top = insets.getSystemWindowInsetTop();
+                            v.setPadding(0, top > 0 ? top : 0, 0, 0);
+                            return insets;
+                        }
+                    });
+                    // 立即应用一次当前 inset
+                    root.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                android.view.WindowInsets wi = root.getRootWindowInsets();
+                                if (wi != null && wi.getSystemWindowInsetTop() > 0) {
+                                    root.setPadding(0, wi.getSystemWindowInsetTop(), 0, 0);
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    });
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+
         store = new Store(this);
         webContainer = findViewById(R.id.webContainer);
         tabStrip = findViewById(R.id.tabStrip);
