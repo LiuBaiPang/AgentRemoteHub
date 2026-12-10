@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     private Store store;
     private LinearLayout webContainer, tabStrip;
     private TextView btnUrl;
+    private TextView btnUpdate;
     private ProgressBar progress;
     private View lockOverlay, offline;
     private TextView offlineMsg;
@@ -129,6 +130,7 @@ public class MainActivity extends Activity {
         webContainer = findViewById(R.id.webContainer);
         tabStrip = findViewById(R.id.tabStrip);
         btnUrl = findViewById(R.id.btnUrl);
+        btnUpdate = findViewById(R.id.btnUpdate);
         progress = findViewById(R.id.progress);
         lockOverlay = findViewById(R.id.lockOverlay);
         offline = findViewById(R.id.offline);
@@ -146,6 +148,7 @@ public class MainActivity extends Activity {
         wireToolbar();
         restoreTabs();
         handleOpenIntent(getIntent());
+        checkForUpdates();
     }
 
     private void wireToolbar() {
@@ -750,6 +753,54 @@ public class MainActivity extends Activity {
 
     private void openConfig() {
         startActivityForResult(new Intent(this, ConfigActivity.class), REQ_CONFIG);
+    }
+    private void checkForUpdates() {
+        UpdateChecker.check(this, new UpdateChecker.Callback() {
+            @Override
+            public void onResult(final boolean hasUpdate, final String ver,
+                                 final String url, final String notes) {
+                if (!hasUpdate || isFinishing() || btnUpdate == null) return;
+                btnUpdate.setVisibility(View.VISIBLE);
+                btnUpdate.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showUpdateDialog(ver, url, notes);
+                    }
+                });
+                Toast.makeText(MainActivity.this, "发现新版本 v" + ver + "，点顶栏「有更新」查看",
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void showUpdateDialog(String ver, String url, String notes) {
+        String cur = "";
+        try {
+            cur = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("当前版本：v").append(cur).append("\n");
+        sb.append("最新版本：v").append(ver).append("\n");
+        if (notes != null && !notes.isEmpty()) {
+            sb.append("\n---- 更新说明 ----\n").append(notes);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("发现新版本")
+                .setMessage(sb.toString())
+                .setPositiveButton("前往下载", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                        } catch (Exception e) {
+                            Toast.makeText(MainActivity.this, "无法打开浏览器",
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton("稍后", null)
+                .show();
     }
 
     private int dp(int v) {
