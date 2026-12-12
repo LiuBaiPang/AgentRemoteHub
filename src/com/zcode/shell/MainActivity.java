@@ -126,37 +126,17 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        // 修复 edge-to-edge：若窗口延伸到状态栏背后，按状态栏实际高度给根布局顶部留白，
-        // 防止工具栏（含右上角设置齿轮）被状态栏盖住
+        // 状态栏自适应：若窗口画到状态栏背后，按实测给根布局顶部留白，
+        // 保证工具栏（含最左侧设置齿轮）永不被状态栏遮挡（幂等，可反复调用）
         try {
-            View root = findViewById(R.id.root);
-            if (root != null) {
-                int sbId = getResources().getIdentifier("status_bar_height", "dimen", "android");
-                final int sbH = sbId > 0 ? getResources().getDimensionPixelSize(sbId) : 0;
-                if (sbH > 0) {
-                    root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
-                        @Override
-                        public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets insets) {
-                            // 仅在窗口真的画到状态栏后面时才留白（insetTop>0）
-                            int top = insets.getSystemWindowInsetTop();
-                            v.setPadding(0, top > 0 ? top : 0, 0, 0);
-                            return insets;
-                        }
-                    });
-                    // 立即应用一次当前 inset
-                    root.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            try {
-                                android.view.WindowInsets wi = root.getRootWindowInsets();
-                                if (wi != null && wi.getSystemWindowInsetTop() > 0) {
-                                    root.setPadding(0, wi.getSystemWindowInsetTop(), 0, 0);
-                                }
-                            } catch (Throwable ignored) {
-                            }
-                        }
-                    });
-                }
+            final View rootV = findViewById(R.id.root);
+            if (rootV != null) {
+                rootV.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        applyRootTopPadding(rootV);
+                    }
+                });
             }
         } catch (Throwable ignored) {
         }
@@ -772,6 +752,34 @@ public class MainActivity extends Activity {
     }
 
         // 顶部状态栏常驻（时间/电量可见），仅隐藏底部导航条
+    /** 根布局顶部状态栏留白（实测兜底）：窗口画到状态栏背后时补足差值，幂等可反复调用 */
+    private void applyRootTopPadding(final View rootV) {
+        try {
+            int sbId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+            final int sbH = sbId > 0 ? getResources().getDimensionPixelSize(sbId) : 0;
+            if (sbH <= 0 || rootV == null) return;
+            rootV.post(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        int[] loc = new int[2];
+                        rootV.getLocationOnScreen(loc);
+                        // 实测：根布局顶部在状态栏高度之内 = 被状态栏盖住 → 补足差值
+                        if (loc[1] < sbH) {
+                            int need = sbH - loc[1];
+                            if (rootV.getPaddingTop() != need) {
+                                rootV.setPadding(rootV.getPaddingLeft(), need,
+                                        rootV.getPaddingRight(), rootV.getPaddingBottom());
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void applyImmersive() {
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -784,6 +792,7 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) applyImmersive();
+        applyRootTopPadding(findViewById(R.id.root));
     }
 
     private void openConfig() {
