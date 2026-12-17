@@ -266,6 +266,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                try { view.evaluateJavascript(CHROME_SHIM, null); } catch (Throwable ignored) {}
                 int i = tabs.indexOf(view);
                 if (i >= 0) tabTitles.set(i, url);
                 if (view == activeWeb()) {
@@ -282,6 +283,7 @@ public class MainActivity extends Activity {
                     progress.setVisibility(View.GONE);
                     updateStrips();
                     updateUrlLabel();
+                    try { android.webkit.CookieManager.getInstance().flush(); } catch (Throwable ignored) {}
                 }
             }
 
@@ -308,6 +310,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedTitle(WebView view, String title) {
+                try { view.evaluateJavascript(CHROME_SHIM, null); } catch (Throwable ignored) {}
                 int i = tabs.indexOf(view);
                 if (i >= 0 && title != null && !title.isEmpty()) {
                     tabTitles.set(i, title);
@@ -360,11 +363,39 @@ public class MainActivity extends Activity {
 
     private void applyUA(WebSettings s) {
         if (store.desktopUA()) {
-            s.setUserAgentString(DESKTOP_UA);
+            s.setUserAgentString(buildDesktopUA());
         } else {
-            s.setUserAgentString(defaultUA);
+            s.setUserAgentString(buildMobileUA());
         }
     }
+
+    /** 移动版：真 Chrome UA，剥掉 WebView 身份（; wv / Version/4.0），Google 不再识别为 WebView */
+    private String buildMobileUA() {
+        String ua = defaultUA;
+        if (ua == null || ua.isEmpty()) {
+            ua = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+        }
+        return ua.replace("; wv", "").replace("Version/4.0 ", "");
+    }
+
+    /** 桌面版：用设备真实 Chrome 版本（跟随系统 WebView），避免旧版本被 Google 判不安全 */
+    private String buildDesktopUA() {
+        String v = "131.0.0.0";
+        String ua = defaultUA == null ? "" : defaultUA;
+        int i = ua.indexOf("Chrome/");
+        if (i >= 0) {
+            int j = ua.indexOf(" ", i);
+            if (j > i + 7) v = ua.substring(i + 7, j);
+        }
+        return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/"
+                + v + " Safari/537.36";
+    }
+
+    /** window.chrome 垫片：真 Chrome 才有该对象，WebView 缺失会被 Google 判为不安全浏览器 */
+    private static final String CHROME_SHIM =
+            "(function(){try{if(!window.chrome){window.chrome={runtime:{},loadTimes:function(){return{}},"
+            + "csi:function(){return{}}};}}catch(e){}})();";
+
 
     private void addTab(String url, boolean select) {
         WebView w = createWeb();

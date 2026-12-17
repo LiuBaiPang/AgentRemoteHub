@@ -99,7 +99,7 @@ public class Store {
     }
 
     public boolean desktopUA() {
-        return sp.getBoolean("desktop_ua", true);
+        return sp.getBoolean("desktop_ua", false);
     }
 
     public void setDesktopUA(boolean b) {
