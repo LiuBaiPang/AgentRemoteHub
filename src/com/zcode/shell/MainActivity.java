@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private static final int REQ_UNLOCK = 1001;
     private static final int REQ_FILE = 1002;
     private static final int REQ_SETTINGS = 1003;
+    private static final int REQ_WEB_PERM = 1004;
     private static final String EXTRA_OPEN_URL = "open_url";
     private static final String DESKTOP_UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -77,6 +78,8 @@ public class MainActivity extends Activity {
     private String defaultUA = "";
 
     private android.webkit.ValueCallback<Uri[]> fileCb;
+    private android.webkit.PermissionRequest pendingWebPerm;
+    private String[] pendingAllow;
 
     private final Executor mainExec = new Executor() {
         @Override
@@ -250,6 +253,8 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        s.setAllowFileAccess(true);
+        s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         applyUA(s);
         if (Build.VERSION.SDK_INT >= 29) {
@@ -317,8 +322,40 @@ public class MainActivity extends Activity {
                     if (view == activeWeb()) updateStrips();
                 }
             }
-
             @Override
+            public void onPermissionRequest(final android.webkit.PermissionRequest request) {
+                // 网页申请摄像头/麦克风（谷歌人脸·视频验证）→ 缺运行时权限就先弹系统授权，拿到后放行
+                final String[] res = request.getResources();
+                boolean needCam = false, needMic = false;
+                for (String r : res) {
+                    if (android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) needCam = true;
+                    else if (android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) needMic = true;
+                }
+                // 只放行摄像头/麦克风，其余（受保护媒体等）拒绝
+                if (!needCam && !needMic) { request.deny(); return; }
+                java.util.List<String> ask = new java.util.ArrayList<>();
+                if (needCam && Build.VERSION.SDK_INT >= 23
+                        && checkSelfPermission(android.Manifest.permission.CAMERA)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    ask.add(android.Manifest.permission.CAMERA);
+                }
+                if (needMic && Build.VERSION.SDK_INT >= 23
+                        && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    ask.add(android.Manifest.permission.RECORD_AUDIO);
+                }
+                if (ask.isEmpty()) { request.grant(res); return; }
+                // 暂存网页请求 → 弹系统权限框 → onRequestPermissionsResult 里补放行
+                pendingWebPerm = request;
+                pendingAllow = res;
+                try {
+                    requestPermissions(ask.toArray(new String[0]), REQ_WEB_PERM);
+                } catch (Throwable e) {
+                    pendingWebPerm = null;
+                    request.deny();
+                }
+            }
+
             public boolean onShowFileChooser(WebView webView,
                                              android.webkit.ValueCallback<Uri[]> filePathCallback,
                                              FileChooserParams params) {
@@ -829,6 +866,24 @@ public class MainActivity extends Activity {
     private void openConfig() {
         startActivityForResult(new Intent(this, ConfigActivity.class), REQ_CONFIG);
     }
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code == REQ_WEB_PERM && pendingWebPerm != null) {
+            boolean allOk = results != null && results.length > 0;
+            for (int r : results) {
+                if (r != android.content.pm.PackageManager.PERMISSION_GRANTED) allOk = false;
+            }
+            try {
+                if (allOk) pendingWebPerm.grant(pendingAllow);
+                else pendingWebPerm.deny();
+            } catch (Throwable ignored) {
+            }
+            pendingWebPerm = null;
+            pendingAllow = null;
+        }
+    }
+
     private void checkForUpdates() {
         UpdateChecker.check(this, new UpdateChecker.Callback() {
             @Override
